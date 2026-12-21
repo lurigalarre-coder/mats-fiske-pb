@@ -1,7 +1,8 @@
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
-import { UPLOAD_DIR, one, all } from './db.js';
+import { UPLOAD_DIR, one, all, run } from './db.js';
+import { adminEmails } from './auth.js';
 import { authenticate } from './auth.js';
 import { api } from './routes.js';
 import { syncSource } from './services.js';
@@ -27,6 +28,9 @@ if (fs.existsSync(dist)) {
 }
 
 seedIfEmpty();
+// Admin rights: on a public server, give them to the owner's own account (ADMIN_EMAILS), never to the shared demo login.
+if (process.env.NODE_ENV === 'production' && process.env.DEMO_ADMIN !== '1') run("UPDATE users SET role = 'user' WHERE is_demo = 1 AND role = 'admin'");
+for (const email of adminEmails()) run("UPDATE users SET role = 'admin' WHERE lower(email) = ?", email);
 // Refresh external competition feeds every 6 hours.
 setInterval(() => all('SELECT * FROM comp_sources').forEach((s) => syncSource(s)), 6 * 3600e3).unref();
 

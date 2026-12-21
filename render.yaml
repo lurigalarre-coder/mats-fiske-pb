@@ -1,0 +1,22 @@
+# Render Blueprint: one web service with a persistent disk for the SQLite database and uploads.
+# A persistent disk needs a paid instance type (the free type has no disk, so data would be lost on every restart).
+services:
+  - type: web
+    name: mats-fiske-pb
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /api/competitions
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /data
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAILS
+        sync: false

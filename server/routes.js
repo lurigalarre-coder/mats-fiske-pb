@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import { db, one, all, run, tx, J, UPLOAD_DIR } from './db.js';
-import { hashPassword, verifyPassword, signToken, requireAuth, requireAdmin, rateLimit } from './auth.js';
+import { hashPassword, verifyPassword, signToken, requireAuth, requireAdmin, rateLimit, adminEmails } from './auth.js';
 import { relation, allowed, maskCatch, canSeeCatch, publicUser, selfUser, privacyOf, DEFAULT_PRIVACY } from './access.js';
 import { notify, syncAchievements, progressFor, leaderboard, syncSource, vapid, competitionWins } from './services.js';
 import { detectPB, speciesPB } from '../shared/pb.js';
@@ -27,6 +27,7 @@ api.post('/auth/register', rateLimit(10, 60_000), (req, res) => {
   if (one('SELECT 1 FROM users WHERE lower(email) = lower(?) OR lower(username) = lower(?)', email, username)) return bad(res, 'taken', 409);
   const r = run('INSERT INTO users (email, username, password_hash, display_name, privacy) VALUES (?, ?, ?, ?, ?)',
     email.trim().toLowerCase(), username.trim(), hashPassword(password), str(display_name || username, 60), JSON.stringify(DEFAULT_PRIVACY));
+  if (adminEmails().includes(email.trim().toLowerCase())) run("UPDATE users SET role = 'admin' WHERE id = ?", r.lastInsertRowid);
   const u = one('SELECT * FROM users WHERE id = ?', r.lastInsertRowid);
   res.json({ token: signToken(u), user: selfUser(u) });
 });
@@ -41,6 +42,7 @@ api.post('/auth/login', rateLimit(20, 60_000), (req, res) => {
 
 api.get('/auth/me', requireAuth, (req, res) => res.json({ user: selfUser(req.user), progress: progressFor(req.user.id) }));
 api.post('/auth/logout-all', requireAuth, (req, res) => {
+  if (req.user.is_demo) return bad(res, 'demo_account', 403);
   run('UPDATE users SET token_version = token_version + 1 WHERE id = ?', req.user.id);
   res.json({ ok: true });
 });
@@ -63,6 +65,7 @@ api.patch('/me', requireAuth, (req, res) => {
 });
 
 api.post('/me/password', requireAuth, (req, res) => {
+  if (req.user.is_demo) return bad(res, 'demo_account', 403);
   const { current, next } = req.body || {};
   if (!verifyPassword(current || '', req.user.password_hash)) return bad(res, 'invalid_credentials', 401);
   if (!next || next.length < 8) return bad(res, 'weak_password');
@@ -82,6 +85,7 @@ api.get('/me/export', requireAuth, (req, res) => {
 });
 
 api.delete('/me', requireAuth, (req, res) => {
+  if (req.user.is_demo) return bad(res, 'demo_account', 403);
   if (!verifyPassword(req.body?.password || '', req.user.password_hash)) return bad(res, 'invalid_credentials', 401);
   run('DELETE FROM users WHERE id = ?', req.user.id);
   res.json({ ok: true });

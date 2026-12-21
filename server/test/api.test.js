@@ -95,3 +95,26 @@ test('auth: wrong password is rejected and protected routes need a token', async
   const me = await call('GET', '/auth/me');
   assert.equal(me.status, 401);
 });
+
+test('public server: the shared demo account is not an admin and cannot be locked', async () => {
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'mfpb-prod-'));
+  const port = PORT + 1;
+  const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.js'], {
+    env: { ...process.env, PORT: String(port), DATA_DIR: dir2, NODE_ENV: 'production', ADMIN_EMAILS: 'owner@test.se' }, stdio: 'ignore',
+  });
+  const B = `http://127.0.0.1:${port}/api`;
+  const req = async (method, url, token, body) => {
+    const r = await fetch(B + url, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, body: await r.json().catch(() => null) };
+  };
+  try {
+    for (let i = 0; i < 100; i++) { try { await fetch(`${B}/competitions`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    const demo = (await req('POST', '/auth/login', null, { email: 'mats@demo.matsfiske.se', password: 'fiskepb2026' })).body;
+    assert.equal(demo.user.role, 'user');
+    assert.equal((await req('GET', '/admin/reports', demo.token)).status, 403);
+    assert.equal((await req('POST', '/me/password', demo.token, { current: 'fiskepb2026', next: 'nytt-losen-123' })).status, 403);
+    assert.equal((await req('DELETE', '/me', demo.token, { password: 'fiskepb2026' })).status, 403);
+    const owner = (await req('POST', '/auth/register', null, { email: 'owner@test.se', username: 'agaren', password: 'hemligt123' })).body;
+    assert.equal(owner.user.role, 'admin');
+  } finally { p.kill(); fs.rmSync(dir2, { recursive: true, force: true }); }
+});

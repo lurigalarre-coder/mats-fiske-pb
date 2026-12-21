@@ -113,11 +113,14 @@ function insert(table, row) {
   return Number(run(`INSERT INTO ${table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`, ...cols.map((c) => row[c] ?? null)).lastInsertRowid);
 }
 
+// The demo password is public, so on a public server the demo account must not be an admin.
+const demoAdmin = () => process.env.DEMO_ADMIN === '1' || (process.env.NODE_ENV !== 'production' && process.env.DEMO_ADMIN !== '0');
+
 export function seed_() {
   const pw = hashPassword(DEMO_PASSWORD);
   const mkUser = (u) => insert('users', { password_hash: pw, privacy: JSON.stringify({ ...DEFAULT_PRIVACY, ...(u.privacy || {}) }), is_demo: 1, ...u, privacy: undefined }) ;
   const users = {
-    mats: mkUser({ email: 'mats@demo.matsfiske.se', username: 'mats_fiske', display_name: 'Mats Lindqvist', role: 'admin', home_region: 'Mälardalen',
+    mats: mkUser({ email: 'mats@demo.matsfiske.se', username: 'mats_fiske', display_name: 'Mats Lindqvist', role: demoAdmin() ? 'admin' : 'user', home_region: 'Mälardalen',
       bio: 'Rovfiskejägare från Västerås. Jagar metersgäddor i Mälaren och drömmer om en 50-centimetersabborre. Catch & release när det går.',
       fav_species: JSON.stringify(['gadda', 'abborre', 'gos']), fav_methods: JSON.stringify(['jerk', 'jigg', 'trolling']) }),
     lina: mkUser({ email: 'lina@demo.matsfiske.se', username: 'lina_berg', display_name: 'Lina Berg', home_region: 'Mälardalen', bio: 'Abborrnörd med kajak. Drop shot är livet.', fav_species: JSON.stringify(['abborre', 'gos']), fav_methods: JSON.stringify(['dragrorde', 'jigg']) }),

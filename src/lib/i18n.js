@@ -8,6 +8,7 @@ export const locale = () => (lang === 'en' ? 'en-GB' : 'sv-SE');
 
 const ERRORS = {
   invalid_credentials: ['Fel e-post eller lösenord', 'Wrong email or password'],
+  demo_account: ['Demokontot delas av alla och kan inte ändras eller raderas', 'The demo account is shared and cannot be changed or deleted'],
   invalid_email: ['Ogiltig e-postadress', 'Invalid email address'],
   invalid_username: ['Användarnamn: 3–24 tecken, bokstäver, siffror, _ . -', 'Username: 3–24 chars, letters, digits, _ . -'],
   weak_password: ['Lösenordet måste vara minst 8 tecken', 'Password must be at least 8 characters'],
